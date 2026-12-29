@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cancelInterview, listInterviews } from '../../api/interviews';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
+import GlassModal from '../../components/GlassModal';
 import StateBox from '../../components/StateBox';
 import StatusBadge from '../../components/StatusBadge';
 import { formatDateTime, formatErrorMessage, isWithin24Hours } from '../../components/format';
@@ -10,6 +12,7 @@ import { formatDateTime, formatErrorMessage, isWithin24Hours } from '../../compo
 export default function CandidateInterviews() {
   const { token } = useAuth();
   const queryClient = useQueryClient();
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['interviews', 'candidate'],
@@ -117,12 +120,12 @@ export default function CandidateInterviews() {
                             type="button"
                             className="btn btn--danger btn--sm"
                             disabled={cancelMutation.isPending}
-                            onClick={() => {
-                              const reason = window.prompt('Optional reason for cancelling:') ?? '';
-                              if (window.confirm('Cancel this interview?')) {
-                                cancelMutation.mutate({ id: iv.id, reason });
-                              }
-                            }}
+                            onClick={() =>
+                              setCancelTarget({
+                                id: iv.id,
+                                label: `${iv.jobTitle} · Round ${iv.roundNo}`,
+                              })
+                            }
                           >
                             Cancel
                           </button>
@@ -141,6 +144,31 @@ export default function CandidateInterviews() {
           })}
         </div>
       )}
+
+      <GlassModal
+        open={Boolean(cancelTarget)}
+        title="Cancel Interview?"
+        description={
+          cancelTarget
+            ? `Cancel ${cancelTarget.label}? The time slot will be released back to the interviewer.`
+            : ''
+        }
+        tone="danger"
+        inputLabel="Reason for cancelling (optional)"
+        inputPlaceholder="e.g., Schedule conflict, feeling unwell..."
+        inputType="textarea"
+        confirmLabel="Confirm Cancellation"
+        cancelLabel="Keep Interview"
+        busy={cancelMutation.isPending}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={(reason) => {
+          if (!cancelTarget) return;
+          cancelMutation.mutate(
+            { id: cancelTarget.id, reason },
+            { onSettled: () => setCancelTarget(null) },
+          );
+        }}
+      />
     </AppShell>
   );
 }

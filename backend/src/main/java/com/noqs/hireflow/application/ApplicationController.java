@@ -5,11 +5,11 @@ import com.noqs.hireflow.common.security.CurrentUser;
 import com.noqs.hireflow.common.security.CurrentUserResolver;
 import com.noqs.hireflow.common.security.UserRole;
 import com.noqs.hireflow.resume.AnalysisService;
-import com.noqs.hireflow.resume.ResumeStorage;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -35,14 +35,12 @@ public class ApplicationController {
 
     private final ApplicationService applications;
     private final AnalysisService analyses;
-    private final ResumeStorage storage;
     private final CurrentUserResolver users;
 
     public ApplicationController(ApplicationService applications, AnalysisService analyses,
-            ResumeStorage storage, CurrentUserResolver users) {
+            CurrentUserResolver users) {
         this.applications = applications;
         this.analyses = analyses;
-        this.storage = storage;
         this.users = users;
     }
 
@@ -90,7 +88,7 @@ public class ApplicationController {
                 .contentType(MediaType.parseMediaType(file.mimeType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
-                .body(storage.load(file.storageKey()));
+                .body(new ByteArrayResource(file.content()));
     }
 
     @PostMapping("/{id}/withdraw")

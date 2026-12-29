@@ -27,7 +27,7 @@ export default function JobDetail() {
   };
 
   return (
-    <AppShell>
+    <AppShell showSidebar={isAuthenticated}>
       <div className="page-header">
         <div>
           <Link to="/jobs">&larr; Back to all jobs</Link>

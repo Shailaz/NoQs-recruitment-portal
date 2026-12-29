@@ -21,18 +21,16 @@ class AnalysisWorker {
     private static final Logger log = LoggerFactory.getLogger(AnalysisWorker.class);
     private static final int MAX_ATTEMPTS = 3;
 
-    private record Input(UUID resumeId, String storageKey, String text, String candidateName,
+    private record Input(UUID resumeId, byte[] content, String text, String candidateName,
             ResumeScreener.JobProfile job) {
     }
 
     private final JdbcClient jdbc;
-    private final ResumeStorage storage;
     private final ResumeTextExtractor extractor;
     private final ResumeScreener screener;
 
-    AnalysisWorker(JdbcClient jdbc, ResumeStorage storage, ResumeTextExtractor extractor, ResumeScreener screener) {
+    AnalysisWorker(JdbcClient jdbc, ResumeTextExtractor extractor, ResumeScreener screener) {
         this.jdbc = jdbc;
-        this.storage = storage;
         this.extractor = extractor;
         this.screener = screener;
     }
@@ -51,7 +49,7 @@ class AnalysisWorker {
             Input input = load(id);
             String text = input.text();
             if (text == null) {
-                text = extractor.extract(storage.resolve(input.storageKey()));
+                text = extractor.extract(input.content());
                 jdbc.sql("UPDATE resumes SET extracted_text = :text, updated_at = now() WHERE id = :id")
                         .param("text", text)
                         .param("id", input.resumeId())
@@ -104,7 +102,7 @@ class AnalysisWorker {
 
     private Input load(UUID analysisId) {
         return jdbc.sql("""
-                SELECT r.id, r.storage_key, r.extracted_text, u.name,
+                SELECT r.id, r.content, r.extracted_text, u.name,
                        j.title, j.description, j.required_skills, j.experience, j.education
                 FROM resume_analyses ra
                 JOIN resumes r ON r.id = ra.resume_id
@@ -119,7 +117,7 @@ class AnalysisWorker {
                     Array skills = rs.getArray("required_skills");
                     List<String> required = Arrays.asList((String[]) skills.getArray());
                     return new Input(
-                            rs.getObject("id", UUID.class), rs.getString("storage_key"),
+                            rs.getObject("id", UUID.class), rs.getBytes("content"),
                             rs.getString("extracted_text"), rs.getString("name"),
                             new ResumeScreener.JobProfile(rs.getString("title"), rs.getString("description"),
                                     required, rs.getString("experience"), rs.getString("education")));

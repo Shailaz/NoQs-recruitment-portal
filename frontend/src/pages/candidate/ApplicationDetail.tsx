@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApplication, withdrawApplication } from '../../api/applications';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
+import GlassModal from '../../components/GlassModal';
 import StateBox from '../../components/StateBox';
 import StatusBadge from '../../components/StatusBadge';
 import { formatDateTime, formatErrorMessage } from '../../components/format';
@@ -11,6 +13,7 @@ export default function ApplicationDetail() {
   const { id = '' } = useParams();
   const { token } = useAuth();
   const queryClient = useQueryClient();
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
 
   const { data: app, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['application', id],
@@ -116,13 +119,9 @@ export default function ApplicationDetail() {
             {canWithdraw && (
               <button
                 type="button"
-                className="btn btn--secondary"
+                className="btn btn--danger"
                 disabled={withdrawMutation.isPending}
-                onClick={() => {
-                  if (window.confirm('Withdraw this application?')) {
-                    withdrawMutation.mutate();
-                  }
-                }}
+                onClick={() => setConfirmWithdraw(true)}
               >
                 {withdrawMutation.isPending ? 'Withdrawing...' : 'Withdraw Application'}
               </button>
@@ -130,6 +129,22 @@ export default function ApplicationDetail() {
           </div>
         </div>
       )}
+
+      <GlassModal
+        open={confirmWithdraw}
+        title="Withdraw Application?"
+        description={`Are you sure you want to withdraw your application for ${app?.job.title ?? 'this role'}? This action cannot be undone.`}
+        tone="danger"
+        confirmLabel="Yes, Withdraw"
+        cancelLabel="Keep Application"
+        busy={withdrawMutation.isPending}
+        onCancel={() => setConfirmWithdraw(false)}
+        onConfirm={() => {
+          withdrawMutation.mutate(undefined, {
+            onSettled: () => setConfirmWithdraw(false),
+          });
+        }}
+      />
     </AppShell>
   );
 }

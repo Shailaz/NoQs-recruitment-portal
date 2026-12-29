@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listMyApplications, withdrawApplication } from '../../api/applications';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
+import GlassModal from '../../components/GlassModal';
 import StateBox from '../../components/StateBox';
 import StatusBadge from '../../components/StatusBadge';
 import { formatDate, formatErrorMessage } from '../../components/format';
@@ -10,6 +12,7 @@ import { formatDate, formatErrorMessage } from '../../components/format';
 export default function CandidateHome() {
   const { token, user } = useAuth();
   const queryClient = useQueryClient();
+  const [withdrawTarget, setWithdrawTarget] = useState<{ id: string; title: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['my-applications'],
@@ -101,13 +104,9 @@ export default function CandidateHome() {
                         {canWithdraw && (
                           <button
                             type="button"
-                            className="btn btn--secondary btn--sm"
+                            className="btn btn--danger btn--sm"
                             disabled={withdrawMutation.isPending}
-                            onClick={() => {
-                              if (window.confirm(`Withdraw your application for ${app.job.title}?`)) {
-                                withdrawMutation.mutate(app.id);
-                              }
-                            }}
+                            onClick={() => setWithdrawTarget({ id: app.id, title: app.job.title })}
                           >
                             Withdraw
                           </button>
@@ -121,6 +120,27 @@ export default function CandidateHome() {
           </table>
         </div>
       )}
+
+      <GlassModal
+        open={Boolean(withdrawTarget)}
+        title="Withdraw Application?"
+        description={
+          withdrawTarget
+            ? `Are you sure you want to withdraw your application for ${withdrawTarget.title}?`
+            : ''
+        }
+        tone="danger"
+        confirmLabel="Yes, Withdraw"
+        cancelLabel="Keep Application"
+        busy={withdrawMutation.isPending}
+        onCancel={() => setWithdrawTarget(null)}
+        onConfirm={() => {
+          if (!withdrawTarget) return;
+          withdrawMutation.mutate(withdrawTarget.id, {
+            onSettled: () => setWithdrawTarget(null),
+          });
+        }}
+      />
     </AppShell>
   );
 }

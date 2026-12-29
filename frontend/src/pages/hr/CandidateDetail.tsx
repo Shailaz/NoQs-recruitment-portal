@@ -12,6 +12,7 @@ import {
 import { listInterviewers } from '../../api/interviews';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
+import GlassModal from '../../components/GlassModal';
 import StateBox from '../../components/StateBox';
 import StatusBadge from '../../components/StatusBadge';
 import { formatDateTime, formatErrorMessage } from '../../components/format';
@@ -26,6 +27,7 @@ export default function HrCandidateDetail() {
   const [roundNo, setRoundNo] = useState(1);
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
+  const [confirmReject, setConfirmReject] = useState(false);
 
   const appQuery = useQuery({
     queryKey: ['hr-application', id],
@@ -215,11 +217,7 @@ export default function HrCandidateDetail() {
                     type="button"
                     className="btn btn--danger btn--sm"
                     disabled={statusMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm(`Reject ${app.candidate.name}'s application?`)) {
-                        statusMutation.mutate('REJECTED');
-                      }
-                    }}
+                    onClick={() => setConfirmReject(true)}
                   >
                     Reject
                   </button>
@@ -377,6 +375,26 @@ export default function HrCandidateDetail() {
           </div>
         </div>
       )}
+
+      <GlassModal
+        open={confirmReject}
+        title="Reject Candidate Application?"
+        description={
+          app
+            ? `Are you sure you want to reject ${app.candidate.name} for ${app.job.title}?`
+            : ''
+        }
+        tone="danger"
+        confirmLabel="Yes, Reject"
+        cancelLabel="Go Back"
+        busy={statusMutation.isPending}
+        onCancel={() => setConfirmReject(false)}
+        onConfirm={() => {
+          statusMutation.mutate('REJECTED', {
+            onSettled: () => setConfirmReject(false),
+          });
+        }}
+      />
     </AppShell>
   );
 }

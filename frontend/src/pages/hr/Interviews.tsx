@@ -4,6 +4,7 @@ import { cancelInterview, listInterviews, updateMeetingLink } from '../../api/in
 import { getFeedback } from '../../api/questions';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
+import GlassModal from '../../components/GlassModal';
 import StateBox from '../../components/StateBox';
 import StatusBadge from '../../components/StatusBadge';
 import { formatDateTime, formatErrorMessage } from '../../components/format';
@@ -14,6 +15,8 @@ export default function HrInterviews() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<InterviewStatus | ''>('');
   const [selectedFeedbackInterviewId, setSelectedFeedbackInterviewId] = useState<string | null>(null);
+  const [linkTarget, setLinkTarget] = useState<{ id: string; currentLink: string; label: string } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
 
   const interviewsQuery = useQuery({
     queryKey: ['hr-interviews', statusFilter],
@@ -107,22 +110,25 @@ export default function HrInterviews() {
                           <button
                             type="button"
                             className="btn btn--secondary btn--sm"
-                            onClick={() => {
-                              const link = window.prompt('Meeting URL:', iv.meetingLink ?? 'https://meet.google.com/');
-                              if (link !== null) linkMutation.mutate({ id: iv.id, link });
-                            }}
+                            onClick={() =>
+                              setLinkTarget({
+                                id: iv.id,
+                                currentLink: iv.meetingLink ?? 'https://meet.google.com/',
+                                label: `${iv.candidate.name} · Round ${iv.roundNo}`,
+                              })
+                            }
                           >
                             Set Link
                           </button>
                           <button
                             type="button"
                             className="btn btn--danger btn--sm"
-                            onClick={() => {
-                              const reason = window.prompt('Reason for cancelling:') ?? '';
-                              if (window.confirm('Cancel this interview?')) {
-                                cancelMutation.mutate({ id: iv.id, reason });
-                              }
-                            }}
+                            onClick={() =>
+                              setCancelTarget({
+                                id: iv.id,
+                                label: `${iv.candidate.name} · ${iv.jobTitle} (Round ${iv.roundNo})`,
+                              })
+                            }
                           >
                             Cancel
                           </button>
@@ -209,6 +215,53 @@ export default function HrInterviews() {
           )}
         </div>
       )}
+
+      <GlassModal
+        open={Boolean(linkTarget)}
+        title="Set Meeting Link"
+        description={linkTarget ? `Paste the video call link for ${linkTarget.label}.` : ''}
+        inputLabel="Meeting URL"
+        inputPlaceholder="https://meet.google.com/..."
+        inputType="url"
+        initialValue={linkTarget?.currentLink ?? ''}
+        inputRequired
+        confirmLabel="Save Link"
+        cancelLabel="Close"
+        busy={linkMutation.isPending}
+        onCancel={() => setLinkTarget(null)}
+        onConfirm={(link) => {
+          if (!linkTarget) return;
+          linkMutation.mutate(
+            { id: linkTarget.id, link },
+            { onSettled: () => setLinkTarget(null) },
+          );
+        }}
+      />
+
+      <GlassModal
+        open={Boolean(cancelTarget)}
+        title="Cancel Interview?"
+        description={
+          cancelTarget
+            ? `Cancel ${cancelTarget.label}? The booked slot will be reopened immediately.`
+            : ''
+        }
+        tone="danger"
+        inputLabel="Reason for cancelling (optional)"
+        inputPlaceholder="e.g., Interviewer unavailable, rescheduled..."
+        inputType="textarea"
+        confirmLabel="Confirm Cancellation"
+        cancelLabel="Keep Interview"
+        busy={cancelMutation.isPending}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={(reason) => {
+          if (!cancelTarget) return;
+          cancelMutation.mutate(
+            { id: cancelTarget.id, reason },
+            { onSettled: () => setCancelTarget(null) },
+          );
+        }}
+      />
     </AppShell>
   );
 }
