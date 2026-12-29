@@ -15,8 +15,8 @@ export default function HrInterviews() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<InterviewStatus | ''>('');
   const [selectedFeedbackInterviewId, setSelectedFeedbackInterviewId] = useState<string | null>(null);
-  const [linkTarget, setLinkTarget] = useState<{ id: string; currentLink: string; label: string } | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
 
   const interviewsQuery = useQuery({
     queryKey: ['hr-interviews', statusFilter],
@@ -37,7 +37,11 @@ export default function HrInterviews() {
 
   const cancelMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => cancelInterview(id, reason, token!),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['hr-interviews'] }),
+    onSuccess: () => {
+      setCancellingId(null);
+      setCancelReason('');
+      queryClient.invalidateQueries({ queryKey: ['hr-interviews'] });
+    },
   });
 
   const items = interviewsQuery.data?.items ?? [];
@@ -61,6 +65,50 @@ export default function HrInterviews() {
           <option value="CANCELLED">Cancelled</option>
         </select>
       </div>
+
+      {(cancelMutation.isError || linkMutation.isError) && (
+        <div className="alert alert--error" role="alert">
+          {formatErrorMessage(cancelMutation.error ?? linkMutation.error)}
+        </div>
+      )}
+
+      {cancellingId && (
+        <div className="card stack" style={{ background: 'var(--surface-muted)' }}>
+          <strong>Cancel this interview?</strong>
+          <div className="field">
+            <label htmlFor="hr-cancel-reason">Reason (optional)</label>
+            <input
+              id="hr-cancel-reason"
+              className="input"
+              maxLength={500}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Share a brief reason..."
+            />
+          </div>
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn--danger btn--sm"
+              disabled={cancelMutation.isPending}
+              onClick={() => cancelMutation.mutate({ id: cancellingId, reason: cancelReason.trim() })}
+            >
+              {cancelMutation.isPending ? 'Cancelling...' : 'Confirm Cancel'}
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              disabled={cancelMutation.isPending}
+              onClick={() => {
+                setCancellingId(null);
+                setCancelReason('');
+              }}
+            >
+              Keep Interview
+            </button>
+          </div>
+        </div>
+      )}
 
       {interviewsQuery.isLoading && <StateBox kind="loading" title="Loading interviews..." />}
       {interviewsQuery.isError && (
@@ -123,12 +171,10 @@ export default function HrInterviews() {
                           <button
                             type="button"
                             className="btn btn--danger btn--sm"
-                            onClick={() =>
-                              setCancelTarget({
-                                id: iv.id,
-                                label: `${iv.candidate.name} · ${iv.jobTitle} (Round ${iv.roundNo})`,
-                              })
-                            }
+                            onClick={() => {
+                              setCancellingId(iv.id);
+                              setCancelReason('');
+                            }}
                           >
                             Cancel
                           </button>
