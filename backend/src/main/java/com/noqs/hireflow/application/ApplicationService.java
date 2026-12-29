@@ -19,8 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -65,7 +63,7 @@ public class ApplicationService {
               AND (CAST(:to AS timestamptz) IS NULL OR a.created_at < :to)
               AND (:hr OR\s""" + ASSIGNED + ")\n";
 
-    public record ResumeFile(String storageKey, String fileName, String mimeType) {
+    public record ResumeFile(String fileName, String mimeType, byte[] content) {
     }
 
     private final JdbcClient jdbc;
@@ -110,11 +108,10 @@ public class ApplicationService {
         }
 
         ResumeStorage.StoredResume stored = storage.store(file);
-        deleteFileOnRollback(stored.storageKey());
         UUID resumeId = UUID.randomUUID();
         jdbc.sql("""
-                INSERT INTO resumes (id, application_id, storage_key, file_name, mime_type, size_bytes)
-                VALUES (:id, :applicationId, :key, :name, :mime, :size)
+                INSERT INTO resumes (id, application_id, storage_key, file_name, mime_type, size_bytes, content)
+                VALUES (:id, :applicationId, :key, :name, :mime, :size, :content)
                 """)
                 .param("id", resumeId)
                 .param("applicationId", applicationId)
@@ -122,6 +119,7 @@ public class ApplicationService {
                 .param("name", stored.fileName())
                 .param("mime", stored.mimeType())
                 .param("size", stored.sizeBytes())
+                .param("content", stored.content())
                 .update();
         history(applicationId, null, "APPLIED", caller.id());
         analyses.queue(resumeId); // runs after this transaction commits
@@ -183,9 +181,9 @@ public class ApplicationService {
 
     public ResumeFile resume(UUID id, CurrentUser caller) {
         requireAccess(id, caller);
-        return jdbc.sql("SELECT storage_key, file_name, mime_type FROM resumes WHERE application_id = :id")
+        return jdbc.sql("SELECT file_name, mime_type, content FROM resumes WHERE application_id = :id AND content IS NOT NULL")
                 .param("id", id)
-                .query((rs, n) -> new ResumeFile(rs.getString(1), rs.getString(2), rs.getString(3)))
+                .query((rs, n) -> new ResumeFile(rs.getString(1), rs.getString(2), rs.getBytes(3)))
                 .optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resume not found"));
     }
@@ -328,17 +326,6 @@ public class ApplicationService {
                         ? new ApplicationResponse.InterviewerRef(interviewerId,
                                 rs.getString("interviewer_name"), rs.getInt("round_no"))
                         : null);
-    }
-
-    private void deleteFileOnRollback(String storageKey) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    storage.delete(storageKey);
-                }
-            }
-        });
     }
 
     private static ApiException notFound() {

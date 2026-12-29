@@ -1,8 +1,7 @@
 package com.noqs.hireflow.resume;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import org.apache.tika.Tika;
 import org.apache.tika.exception.TikaException;
 import org.springframework.stereotype.Component;
@@ -17,8 +16,8 @@ public class ResumeTextExtractor {
         tika.setMaxStringLength(50_000);
     }
 
-    public String extract(Path file) throws IOException, TikaException {
-        try (var in = Files.newInputStream(file)) {
+    public String extract(byte[] file) throws IOException, TikaException {
+        try (var in = new ByteArrayInputStream(file)) {
             // PostgreSQL text columns reject NUL characters.
             return tika.parseToString(in).replace("\u0000", "").trim();
         }
