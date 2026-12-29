@@ -58,8 +58,15 @@ export function deleteSlot(id: string, token: string): Promise<void> {
   return api<void>(`/slots/${id}`, { method: 'DELETE' }, token);
 }
 
-export function listApplicationSlots(applicationId: string, token: string): Promise<Slot[]> {
-  return api<Slot[]>(`/applications/${applicationId}/slots`, {}, token);
+export function listApplicationSlots(
+  applicationId: string,
+  token: string,
+  rescheduleInterviewId?: string | null,
+): Promise<Slot[]> {
+  const qs = rescheduleInterviewId
+    ? `?rescheduleInterviewId=${encodeURIComponent(rescheduleInterviewId)}`
+    : '';
+  return api<Slot[]>(`/applications/${applicationId}/slots${qs}`, {}, token);
 }
 
 export function bookInterview(

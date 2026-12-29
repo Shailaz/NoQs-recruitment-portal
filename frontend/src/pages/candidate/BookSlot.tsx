@@ -33,8 +33,8 @@ export default function BookSlot() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['application-slots', applicationId],
-    queryFn: () => listApplicationSlots(applicationId, token!),
+    queryKey: ['application-slots', applicationId, rescheduleId],
+    queryFn: () => listApplicationSlots(applicationId, token!, rescheduleId),
     enabled: Boolean(token && applicationId),
   });
 

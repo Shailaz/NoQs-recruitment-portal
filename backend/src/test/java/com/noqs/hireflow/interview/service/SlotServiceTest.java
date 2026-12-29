@@ -12,6 +12,8 @@ import com.noqs.hireflow.common.security.CurrentUser;
 import com.noqs.hireflow.common.security.UserRole;
 import com.noqs.hireflow.interview.dto.CreateSlotsRequest;
 import com.noqs.hireflow.interview.dto.CreateSlotsResponse;
+import com.noqs.hireflow.interview.entity.Assignment;
+import com.noqs.hireflow.interview.entity.Interview;
 import com.noqs.hireflow.interview.entity.Slot;
 import com.noqs.hireflow.interview.entity.SlotStatus;
 import com.noqs.hireflow.interview.repository.AssignmentRepository;
@@ -30,7 +32,10 @@ import org.springframework.http.HttpStatus;
 class SlotServiceTest {
 
     private SlotRepository slotRepository;
+    private AssignmentRepository assignmentRepository;
+    private InterviewRepository interviewRepository;
     private InterviewerService interviewerService;
+    private CrossModuleGateway crossModuleGateway;
     private SlotService slotService;
 
     private final UUID userId = UUID.randomUUID();
@@ -40,10 +45,10 @@ class SlotServiceTest {
     @BeforeEach
     void setUp() {
         slotRepository = mock(SlotRepository.class);
-        AssignmentRepository assignmentRepository = mock(AssignmentRepository.class);
-        InterviewRepository interviewRepository = mock(InterviewRepository.class);
+        assignmentRepository = mock(AssignmentRepository.class);
+        interviewRepository = mock(InterviewRepository.class);
         interviewerService = mock(InterviewerService.class);
-        CrossModuleGateway crossModuleGateway = mock(CrossModuleGateway.class);
+        crossModuleGateway = mock(CrossModuleGateway.class);
 
         slotService = new SlotService(
                 slotRepository, assignmentRepository, interviewRepository, interviewerService, crossModuleGateway);
@@ -112,5 +117,41 @@ class SlotServiceTest {
                     assertThat(api.status()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(api.code()).isEqualTo("SLOT_BOOKED");
                 });
+    }
+
+    @Test
+    void returnsRoundSlotsWhenReschedulingScheduledInterview() {
+        UUID candidateUserId = UUID.randomUUID();
+        UUID applicationId = UUID.randomUUID();
+        UUID interviewId = UUID.randomUUID();
+        UUID currentSlotId = UUID.randomUUID();
+        CurrentUser candidate = new CurrentUser(candidateUserId, UserRole.CANDIDATE);
+
+        CrossModuleGateway.ApplicationSummary app = new CrossModuleGateway.ApplicationSummary(
+                applicationId, UUID.randomUUID(), "SDE with AI", "Build AI systems", List.of("Java"),
+                UUID.randomUUID(), candidateUserId, "Candidate", "INTERVIEW_SCHEDULED", null);
+        when(crossModuleGateway.findApplication(applicationId)).thenReturn(Optional.of(app));
+        when(assignmentRepository.findByApplicationIdOrderByRoundNoAscCreatedAtAsc(applicationId))
+                .thenReturn(List.of(new Assignment(applicationId, profileId, 1, UUID.randomUUID())));
+
+        Interview scheduled = new Interview(applicationId, currentSlotId, 1);
+        when(interviewRepository.findById(interviewId)).thenReturn(Optional.of(scheduled));
+        when(interviewRepository.findByApplicationIdOrderByRoundNoAscCreatedAtAsc(applicationId))
+                .thenReturn(List.of(scheduled));
+
+        Slot openSlot = new Slot(
+                profileId,
+                Instant.now().plus(3, ChronoUnit.DAYS),
+                Instant.now().plus(3, ChronoUnit.DAYS).plus(30, ChronoUnit.MINUTES),
+                SlotStatus.OPEN);
+        when(slotRepository.findAvailableForInterviewers(any(), any(), any())).thenReturn(List.of(openSlot));
+
+        // Without rescheduleInterviewId, Round 1 is occupied so no slots are returned.
+        assertThat(slotService.listAvailableSlotsForApplication(candidate, applicationId)).isEmpty();
+
+        // With rescheduleInterviewId, Round 1's open slots are returned.
+        var res = slotService.listAvailableSlotsForApplication(candidate, applicationId, interviewId);
+        assertThat(res).hasSize(1);
+        assertThat(res.get(0).startAt()).isEqualTo(openSlot.getStartAt());
     }
 }
