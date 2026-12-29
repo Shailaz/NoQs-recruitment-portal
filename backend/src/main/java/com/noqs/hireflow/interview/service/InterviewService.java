@@ -87,15 +87,32 @@ public class InterviewService {
         }
 
         List<Assignment> assignments = assignmentRepository.findByApplicationIdOrderByRoundNoAscCreatedAtAsc(app.id());
+        Set<Integer> occupiedOrCompletedRounds = assignments.stream()
+                .map(Assignment::getRoundNo)
+                .distinct()
+                .filter(round -> interviewRepository.existsByApplicationIdAndRoundNoAndStatus(
+                                app.id(), round, InterviewStatus.SCHEDULED)
+                        || interviewRepository.existsByApplicationIdAndRoundNoAndStatus(
+                                app.id(), round, InterviewStatus.COMPLETED))
+                .collect(java.util.stream.Collectors.toSet());
+
+        Integer currentOpenRound = assignments.stream()
+                .map(Assignment::getRoundNo)
+                .filter(round -> !occupiedOrCompletedRounds.contains(round))
+                .min(Integer::compareTo)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.CONFLICT,
+                        "POLICY_VIOLATION",
+                        "No open interview round is available for this application"));
+
         Assignment matchingAssignment = assignments.stream()
+                .filter(a -> a.getRoundNo() == currentOpenRound)
                 .filter(a -> a.getInterviewerId().equals(slot.getInterviewerId()))
-                .filter(a -> !interviewRepository.existsByApplicationIdAndRoundNoAndStatus(
-                        app.id(), a.getRoundNo(), InterviewStatus.SCHEDULED))
                 .findFirst()
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.CONFLICT,
                         "POLICY_VIOLATION",
-                        "Selected slot does not belong to an interviewer assigned to an open round for this application"));
+                        "Selected slot does not belong to an interviewer assigned to round " + currentOpenRound));
 
         slot.setStatus(SlotStatus.BOOKED);
         slotRepository.save(slot);

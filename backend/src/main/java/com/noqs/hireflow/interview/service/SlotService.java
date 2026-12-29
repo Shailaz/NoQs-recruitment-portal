@@ -174,6 +174,12 @@ public class SlotService {
 
     @Transactional(readOnly = true)
     public List<SlotResponse> listAvailableSlotsForApplication(CurrentUser caller, UUID applicationId) {
+        return listAvailableSlotsForApplication(caller, applicationId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SlotResponse> listAvailableSlotsForApplication(
+            CurrentUser caller, UUID applicationId, UUID rescheduleInterviewId) {
         CrossModuleGateway.ApplicationSummary app = crossModuleGateway.findApplication(applicationId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Application not found"));
 
@@ -186,13 +192,36 @@ public class SlotService {
             return List.of();
         }
 
-        Integer currentRound = resolveCurrentOpenRound(applicationId, assignments);
-        if (currentRound == null) {
+        Integer targetRound;
+        UUID excludedSlotId = null;
+        if (rescheduleInterviewId != null) {
+            Interview interview = interviewRepository.findById(rescheduleInterviewId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Interview not found"));
+            if (!interview.getApplicationId().equals(applicationId)) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "VALIDATION_FAILED",
+                        "Interview does not belong to this application");
+            }
+            if (interview.getStatus() != InterviewStatus.SCHEDULED) {
+                throw new ApiException(
+                        HttpStatus.CONFLICT,
+                        "INVALID_TRANSITION",
+                        "Only scheduled interviews can be rescheduled");
+            }
+            targetRound = interview.getRoundNo();
+            excludedSlotId = interview.getSlotId();
+        } else {
+            targetRound = resolveCurrentOpenRound(applicationId, assignments);
+        }
+
+        if (targetRound == null) {
             return List.of();
         }
 
+        final int round = targetRound;
         Set<UUID> interviewerIds = assignments.stream()
-                .filter(a -> a.getRoundNo() == currentRound)
+                .filter(a -> a.getRoundNo() == round)
                 .map(Assignment::getInterviewerId)
                 .collect(Collectors.toSet());
 
@@ -200,7 +229,9 @@ public class SlotService {
             return List.of();
         }
 
+        final UUID currentSlotId = excludedSlotId;
         return slotRepository.findAvailableForInterviewers(interviewerIds, SlotStatus.OPEN, Instant.now()).stream()
+                .filter(slot -> currentSlotId == null || !currentSlotId.equals(slot.getId()))
                 .map(SlotResponse::from)
                 .toList();
     }

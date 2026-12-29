@@ -68,7 +68,18 @@ export default function InterviewerCandidates() {
             </thead>
             <tbody>
               {apps.map((app) => {
-                const booked = interviews.find((iv) => iv.applicationId === app.id);
+                const appInterviews = interviews.filter((iv) => iv.applicationId === app.id);
+                const scheduled = appInterviews.find((iv) => iv.status === 'SCHEDULED');
+                const latestCompleted = appInterviews
+                  .filter((iv) => iv.status === 'COMPLETED')
+                  .sort((a, b) => b.roundNo - a.roundNo)[0];
+                const assignedRound = app.assignedInterviewer?.roundNo;
+                const awaitingNewRound =
+                  !scheduled &&
+                  assignedRound !== undefined &&
+                  (!latestCompleted || assignedRound > latestCompleted.roundNo);
+                const booked = scheduled ?? (awaitingNewRound ? undefined : latestCompleted);
+                const displayRound = scheduled?.roundNo ?? assignedRound ?? latestCompleted?.roundNo ?? 1;
                 return (
                   <tr key={app.id}>
                     <td>
@@ -76,7 +87,7 @@ export default function InterviewerCandidates() {
                       <div className="muted-note">{app.candidate.email}</div>
                     </td>
                     <td>{app.job.title}</td>
-                    <td>Round {booked?.roundNo ?? app.assignedInterviewer?.roundNo ?? 1}</td>
+                    <td>Round {displayRound}</td>
                     <td>
                       <button
                         type="button"

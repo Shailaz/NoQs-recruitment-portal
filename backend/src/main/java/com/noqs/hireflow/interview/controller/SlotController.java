@@ -62,8 +62,11 @@ public class SlotController {
     }
 
     @GetMapping("/applications/{id}/slots")
-    public List<SlotResponse> listForApplication(Authentication authentication, @PathVariable UUID id) {
+    public List<SlotResponse> listForApplication(
+            Authentication authentication,
+            @PathVariable UUID id,
+            @RequestParam(required = false) UUID rescheduleInterviewId) {
         CurrentUser candidate = currentUserResolver.requireRole(authentication, UserRole.CANDIDATE);
-        return slotService.listAvailableSlotsForApplication(candidate, id);
+        return slotService.listAvailableSlotsForApplication(candidate, id, rescheduleInterviewId);
     }
 }
