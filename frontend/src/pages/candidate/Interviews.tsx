@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cancelInterview, listInterviews } from '../../api/interviews';
@@ -10,6 +11,8 @@ import { formatDateTime, formatErrorMessage, isWithin24Hours } from '../../compo
 export default function CandidateInterviews() {
   const { token } = useAuth();
   const queryClient = useQueryClient();
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['interviews', 'candidate'],
@@ -20,6 +23,8 @@ export default function CandidateInterviews() {
   const cancelMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => cancelInterview(id, reason, token!),
     onSuccess: () => {
+      setCancellingId(null);
+      setCancelReason('');
       queryClient.invalidateQueries({ queryKey: ['interviews'] });
       queryClient.invalidateQueries({ queryKey: ['my-applications'] });
     },
@@ -67,6 +72,7 @@ export default function CandidateInterviews() {
           {interviews.map((iv) => {
             const locked = isWithin24Hours(iv.startAt);
             const isScheduled = iv.status === 'SCHEDULED';
+            const isCancelling = cancellingId === iv.id;
             return (
               <div key={iv.id} className="card stack">
                 <div className="row-between">
@@ -94,45 +100,83 @@ export default function CandidateInterviews() {
                 </div>
 
                 {isScheduled && (
-                  <div className="row-between">
-                    <div className="row">
-                      {locked ? (
-                        <>
-                          <button type="button" className="btn btn--secondary btn--sm" disabled>
-                            Reschedule
-                          </button>
-                          <button type="button" className="btn btn--secondary btn--sm" disabled>
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <Link
-                            to={`/candidate/book/${iv.applicationId}?reschedule=${iv.id}`}
-                            className="btn btn--secondary btn--sm"
-                          >
-                            Reschedule
-                          </Link>
+                  <div className="stack">
+                    <div className="row-between">
+                      <div className="row">
+                        {locked ? (
+                          <>
+                            <button type="button" className="btn btn--secondary btn--sm" disabled>
+                              Reschedule
+                            </button>
+                            <button type="button" className="btn btn--secondary btn--sm" disabled>
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              to={`/candidate/book/${iv.applicationId}?reschedule=${iv.id}`}
+                              className="btn btn--secondary btn--sm"
+                            >
+                              Reschedule
+                            </Link>
+                            <button
+                              type="button"
+                              className="btn btn--danger btn--sm"
+                              disabled={cancelMutation.isPending}
+                              onClick={() => {
+                                setCancellingId(iv.id);
+                                setCancelReason('');
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                      </div>
+                      {locked && (
+                        <span className="muted-note">
+                          Reschedule and cancel are locked within 24 hours of start time.
+                        </span>
+                      )}
+                    </div>
+
+                    {isCancelling && (
+                      <div className="card stack" style={{ background: 'var(--surface-muted)' }}>
+                        <strong>Cancel this interview?</strong>
+                        <div className="field">
+                          <label htmlFor={`cancel-reason-${iv.id}`}>Reason (optional)</label>
+                          <input
+                            id={`cancel-reason-${iv.id}`}
+                            className="input"
+                            maxLength={500}
+                            value={cancelReason}
+                            onChange={(e) => setCancelReason(e.target.value)}
+                            placeholder="Share a brief reason..."
+                          />
+                        </div>
+                        <div className="row">
                           <button
                             type="button"
                             className="btn btn--danger btn--sm"
                             disabled={cancelMutation.isPending}
+                            onClick={() => cancelMutation.mutate({ id: iv.id, reason: cancelReason.trim() })}
+                          >
+                            {cancelMutation.isPending ? 'Cancelling...' : 'Confirm Cancel'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            disabled={cancelMutation.isPending}
                             onClick={() => {
-                              const reason = window.prompt('Optional reason for cancelling:') ?? '';
-                              if (window.confirm('Cancel this interview?')) {
-                                cancelMutation.mutate({ id: iv.id, reason });
-                              }
+                              setCancellingId(null);
+                              setCancelReason('');
                             }}
                           >
-                            Cancel
+                            Keep Interview
                           </button>
-                        </>
-                      )}
-                    </div>
-                    {locked && (
-                      <span className="muted-note">
-                        Reschedule and cancel are locked within 24 hours of start time.
-                      </span>
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
