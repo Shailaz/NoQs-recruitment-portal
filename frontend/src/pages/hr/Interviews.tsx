@@ -15,6 +15,16 @@ export default function HrInterviews() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<InterviewStatus | ''>('');
   const [selectedFeedbackInterviewId, setSelectedFeedbackInterviewId] = useState<string | null>(null);
+  const [linkTarget, setLinkTarget] = useState<{
+    id: string;
+    currentLink: string;
+    label: string;
+  } | null>(null);
+
+  const [cancelTarget, setCancelTarget] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
