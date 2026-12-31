@@ -16,12 +16,14 @@ import CandidateApply from './pages/candidate/Apply';
 import CandidateApplicationDetail from './pages/candidate/ApplicationDetail';
 import CandidateBookSlot from './pages/candidate/BookSlot';
 import CandidateInterviews from './pages/candidate/Interviews';
+import CandidateCalendar from './pages/candidate/Calendar';
 import CandidateProfile from './pages/candidate/Profile';
 import HrHome from './pages/hr/Home';
 import HrJobs from './pages/hr/Jobs';
 import HrApplications from './pages/hr/Applications';
 import HrCandidateDetail from './pages/hr/CandidateDetail';
 import HrInterviews from './pages/hr/Interviews';
+import HrCalendar from './pages/hr/Calendar';
 import HrInterviewers from './pages/hr/Interviewers';
 import HrAnalytics from './pages/hr/Analytics';
 import AccountSettings from './pages/common/Settings';
@@ -97,6 +99,14 @@ createRoot(document.getElementById('root')!).render(
               }
             />
             <Route
+              path="/candidate/calendar"
+              element={
+                <ProtectedRoute allowedRoles={['CAN']}>
+                  <CandidateCalendar />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/candidate/profile"
               element={
                 <ProtectedRoute allowedRoles={['CAN']}>
@@ -142,6 +152,14 @@ createRoot(document.getElementById('root')!).render(
               element={
                 <ProtectedRoute allowedRoles={['HR']}>
                   <HrInterviews />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hr/calendar"
+              element={
+                <ProtectedRoute allowedRoles={['HR']}>
+                  <HrCalendar />
                 </ProtectedRoute>
               }
             />

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { archiveJob, createJob, listJobs, updateJob } from '../../api/jobs';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
+import GlassModal from '../../components/GlassModal';
 import StateBox from '../../components/StateBox';
 import StatusBadge from '../../components/StatusBadge';
 import { formatDate, formatErrorMessage, formatJobType } from '../../components/format';
@@ -30,6 +31,7 @@ export default function HrJobs() {
   const [form, setForm] = useState<JobPayload>(EMPTY_FORM);
   const [skillsInput, setSkillsInput] = useState('');
   const [formError, setFormError] = useState('');
+  const [archiveTarget, setArchiveTarget] = useState<Job | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['hr-jobs'],
@@ -323,12 +325,8 @@ export default function HrJobs() {
                       )}
                       <button
                         type="button"
-                        className="btn btn--secondary btn--sm"
-                        onClick={() => {
-                          if (window.confirm(`Archive "${job.title}"?`)) {
-                            archiveMutation.mutate(job.id);
-                          }
-                        }}
+                        className="btn btn--danger btn--sm"
+                        onClick={() => setArchiveTarget(job)}
                       >
                         Archive
                       </button>
@@ -340,6 +338,27 @@ export default function HrJobs() {
           </table>
         </div>
       )}
+
+      <GlassModal
+        open={Boolean(archiveTarget)}
+        title="Archive Job Opening?"
+        description={
+          archiveTarget
+            ? `Archive "${archiveTarget.title}"? Candidates will no longer see or apply to this job.`
+            : ''
+        }
+        tone="danger"
+        confirmLabel="Yes, Archive"
+        cancelLabel="Keep Job"
+        busy={archiveMutation.isPending}
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={() => {
+          if (!archiveTarget) return;
+          archiveMutation.mutate(archiveTarget.id, {
+            onSettled: () => setArchiveTarget(null),
+          });
+        }}
+      />
     </AppShell>
   );
 }

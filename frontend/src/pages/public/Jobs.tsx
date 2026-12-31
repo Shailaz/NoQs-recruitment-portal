@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { listJobs } from '../../api/jobs';
+import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
 import StateBox from '../../components/StateBox';
 import StatusBadge from '../../components/StatusBadge';
@@ -9,6 +10,7 @@ import { formatDate, formatErrorMessage, formatJobType } from '../../components/
 import type { JobType } from '../../types/api';
 
 export default function Jobs() {
+  const { isAuthenticated } = useAuth();
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('');
   const [type, setType] = useState<JobType | ''>('');
@@ -26,7 +28,7 @@ export default function Jobs() {
   const jobs = data?.items ?? [];
 
   return (
-    <AppShell>
+    <AppShell showSidebar={isAuthenticated}>
       <div className="page-header">
         <div>
           <h1 className="page-title">Open Roles at NoQs</h1>

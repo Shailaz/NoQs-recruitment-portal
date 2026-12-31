@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { completeInterview, getInterview, updateMeetingLink } from '../../api/interviews';
+import { downloadResume, getApplication } from '../../api/applications';
 import {
   addQuestion,
   generateQuestions,
@@ -70,6 +71,31 @@ export default function InterviewWorkspace() {
     enabled: Boolean(token && id && interviewQuery.data?.status === 'COMPLETED'),
     retry: false,
   });
+
+  const applicationQuery = useQuery({
+    queryKey: ['interview-application', interviewQuery.data?.applicationId],
+    queryFn: () => getApplication(interviewQuery.data!.applicationId, token!),
+    enabled: Boolean(token && interviewQuery.data?.applicationId),
+  });
+
+  const [downloadingResume, setDownloadingResume] = useState(false);
+
+  const handleDownloadResume = async () => {
+    if (!iv || !token || downloadingResume) return;
+    setErrorMsg('');
+    setDownloadingResume(true);
+    try {
+      await downloadResume(
+        iv.applicationId,
+        token,
+        applicationQuery.data?.resumeFileName ?? `${iv.candidate.name}-resume.pdf`,
+      );
+    } catch (err) {
+      setErrorMsg(formatErrorMessage(err, 'Could not download resume.'));
+    } finally {
+      setDownloadingResume(false);
+    }
+  };
 
   const linkMutation = useMutation({
     mutationFn: () => updateMeetingLink(id, meetingLink, token!),
@@ -192,6 +218,22 @@ export default function InterviewWorkspace() {
           <div className="stack">
             <div className="card stack">
               <h2>Session Controls</h2>
+              <div className="row-between">
+                <div>
+                  <strong>Candidate Resume</strong>
+                  <div className="muted-note">
+                    {applicationQuery.data?.resumeFileName ?? 'Uploaded PDF/DOCX'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  disabled={downloadingResume}
+                  onClick={() => void handleDownloadResume()}
+                >
+                  {downloadingResume ? 'Downloading...' : 'Download Resume'}
+                </button>
+              </div>
               <div className="field">
                 <label htmlFor="ws-link">Meeting Link</label>
                 <div className="row">
