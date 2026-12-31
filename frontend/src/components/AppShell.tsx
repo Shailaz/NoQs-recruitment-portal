@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { roleHomePath, roleLabel, useAuth } from '../auth/AuthContext';
 import { USE_MOCKS } from '../api/client';
 import RoleChatbot from './RoleChatbot';
+import GlobalSearch from './GlobalSearch';
 import type { Role } from '../types/api';
 
 type IconName =
@@ -261,6 +262,10 @@ export default function AppShell({ children, showSidebar = false }: AppShellProp
               </div>
             </Link>
             {USE_MOCKS && <span className="env-pill">Demo Mode</span>}
+          </div>
+
+          <div className="topbar__search-wrap">
+            <GlobalSearch />
           </div>
 
           <nav className="topbar__nav" aria-label="Main navigation">
